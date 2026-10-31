@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register | StoreWise</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <a class="logo" href="login.html">StoreWise</a>
+    <h1>Create your account</h1>
+    <p>Set up your shopkeeper account.</p>
+
+    <form id="registerForm">
+      <label>
+        Full name
+        <input name="full_name" required maxlength="100" autocomplete="name">
+      </label>
+
+      <label>
+        Shop name
+        <input name="shop_name" required maxlength="120">
+      </label>
+
+      <label>
+        Username
+        <input name="username" required minlength="3" maxlength="30"
+               pattern="[A-Za-z0-9_]+"
+               title="Use letters, numbers and underscores only">
+      </label>
+
+      <label>
+        Email address
+        <input name="email" type="email" required autocomplete="email">
+      </label>
+
+      <label>
+        Password
+        <input name="password" type="password" required minlength="8"
+               autocomplete="new-password">
+      </label>
+
+      <button id="registerButton" type="submit">Create account</button>
+    </form>
+
+    <p id="message" class="message" role="status"></p>
+    <p>Already registered? <a href="login.html">Sign in</a></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
+</body>
+</html>

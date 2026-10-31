@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | StoreWise</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <a class="logo" href="login.html">StoreWise</a>
+    <h1>Welcome back</h1>
+    <p>Sign in to manage your shop inventory.</p>
+
+    <form id="loginForm">
+      <label>
+        Email address
+        <input name="email" type="email" required autocomplete="email">
+      </label>
+
+      <label>
+        Password
+        <input name="password" type="password" required autocomplete="current-password">
+      </label>
+
+      <button id="loginButton" type="submit">Sign in</button>
+    </form>
+
+    <button id="resetButton" class="secondary-button" type="button">
+      Forgot password?
+    </button>
+
+    <p id="message" class="message" role="status"></p>
+    <p>New to StoreWise? <a href="register.html">Create an account</a></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
+</body>
+</html>
