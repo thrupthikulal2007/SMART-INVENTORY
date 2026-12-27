@@ -428,9 +428,17 @@
     renderCart();
   }
 
-  function removeFromCart(productId) {
+  function removeFromCart(productId, skipConfirm = false) {
+    const item = cart.find((c) => c.product_id === productId);
+    if (!item) return false;
+    if (!skipConfirm) {
+      const ok = confirm(`Remove "${item.name}" (${item.quantity} ${item.unit}) from this bill?`);
+      if (!ok) return false;
+    }
     cart = cart.filter((c) => c.product_id !== productId);
+    posMsg(`Removed "${item.name}" from bill.`, false);
     renderCart();
+    return true;
   }
 
   function updateCartQty(productId, newQty) {
@@ -438,7 +446,8 @@
     if (!item) return;
     const cleanQty = Math.round(Number(newQty));
     if (cleanQty <= 0) {
-      removeFromCart(productId);
+      const removed = removeFromCart(productId);
+      if (!removed) renderCart();
       return;
     }
     if (cleanQty > item.stock) {
@@ -488,7 +497,7 @@
           </td>
           <td><strong>${fmt(item.selling_price * item.quantity)}</strong></td>
           <td>
-            <button class="pos-remove-btn" data-pid="${item.product_id}" title="Remove">&#x2715;</button>
+            <button type="button" class="pos-remove-btn" data-pid="${item.product_id}" title="Delete item from bill" aria-label="Delete ${escHtml(item.name)}">&#x1F5D1;&#xFE0F;</button>
           </td>
         </tr>`
         )
@@ -927,7 +936,7 @@
           e.preventDefault();
           const sel = document.getElementById("posPaymentMethod");
           if (sel) {
-            const methods = ["cash", "UPI", "card", "credit"];
+            const methods = ["cash", "UPI", "credit"];
             const currIdx = methods.indexOf(sel.value);
             const nextIdx = (currIdx + 1) % methods.length;
             sel.value = methods[nextIdx];
@@ -967,10 +976,54 @@
     }
   }
 
-  // ── Voice search in POS ─────────────────────────────────────
+  // ── Voice search in POS (Improved Accuracy & Live Feedback) ──
+  function cleanVoiceTranscript(raw) {
+    return String(raw || "")
+      .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^(add|search|find|show|give me|please|get)\s+/i, "")
+      .trim();
+  }
+
+  function pickBestProductTranscript(alternatives, products) {
+    const cleaned = alternatives.map(cleanVoiceTranscript).filter(Boolean);
+    if (!cleaned.length) return "";
+    if (!Array.isArray(products) || !products.length) return cleaned[0];
+
+    for (const candidate of cleaned) {
+      const lower = candidate.toLowerCase();
+      const exact = products.find((p) => {
+        const hay = [p.name, p.brand, p.sku].filter(Boolean).join(" ").toLowerCase();
+        return hay.includes(lower);
+      });
+      if (exact) return candidate;
+    }
+
+    // Score alternatives by word overlap with product names/brands
+    let bestText = cleaned[0];
+    let bestScore = 0;
+    for (const candidate of cleaned) {
+      const words = candidate.toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+      let score = 0;
+      for (const p of products) {
+        const hay = [p.name, p.brand, p.category].filter(Boolean).join(" ").toLowerCase();
+        for (const w of words) {
+          if (hay.includes(w)) score += w.length;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestText = candidate;
+      }
+    }
+    return bestText;
+  }
+
   function setupPosVoice() {
     const btn = document.getElementById("posVoiceBtn");
-    if (!btn) return;
+    const inp = document.getElementById("posSearchInput");
+    if (!btn || !inp) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       btn.style.display = "none";
@@ -978,28 +1031,81 @@
     }
 
     const recognition = new SR();
-    recognition.lang = "en-IN";
+    let isListening = false;
+    const defaultPlaceholder = inp.placeholder;
+
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 5;
+
+    const resetUi = () => {
+      isListening = false;
+      btn.classList.remove("mic-active");
+      btn.title = "Voice search (Click and speak product name)";
+      inp.placeholder = defaultPlaceholder;
+    };
+
+    recognition.onstart = () => {
+      isListening = true;
+      btn.classList.add("mic-active");
+      btn.title = "Listening… Click to stop";
+      inp.placeholder = "🎤 Listening… Speak product name";
+      posMsg("🎤 Listening… Speak clearly near the mic.", false);
+    };
 
     recognition.onresult = (e) => {
-      let transcript = e.results[0][0].transcript || "";
-      transcript = transcript.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "").trim();
-      const inp = document.getElementById("posSearchInput");
-      if (inp) {
-        inp.value = transcript;
-        inp.dispatchEvent(new Event("input"));
+      const result = e.results[e.results.length - 1];
+      if (!result) return;
+
+      if (!result.isFinal) {
+        const liveText = cleanVoiceTranscript(result[0]?.transcript || "");
+        if (liveText) {
+          inp.value = liveText;
+          inp.dispatchEvent(new Event("input"));
+        }
+        return;
       }
-      btn.classList.remove("mic-active");
-      btn.title = "Voice search";
+
+      const alternatives = [];
+      for (let i = 0; i < result.length; i++) {
+        if (result[i]?.transcript) alternatives.push(result[i].transcript);
+      }
+
+      const best = pickBestProductTranscript(alternatives, window.allProducts || []);
+      if (best) {
+        inp.value = best;
+        inp.dispatchEvent(new Event("input"));
+        posMsg(`🎤 Heard: "${best}"`, false);
+        inp.focus();
+      }
     };
-    recognition.onerror = () => btn.classList.remove("mic-active");
-    recognition.onend = () => btn.classList.remove("mic-active");
+
+    recognition.onerror = (e) => {
+      const msgs = {
+        "not-allowed": "Microphone permission blocked. Allow mic access in your browser bar.",
+        "no-speech": "No speech heard. Please try again and speak closer to the mic.",
+        "audio-capture": "No microphone found on this device.",
+        "network": "Voice search needs an internet connection."
+      };
+      if (e.error !== "aborted") {
+        posMsg(msgs[e.error] || `Voice search error: ${e.error}`, true);
+      }
+      resetUi();
+    };
+
+    recognition.onend = resetUi;
 
     btn.addEventListener("click", () => {
-      btn.classList.add("mic-active");
-      btn.title = "Listening…";
-      recognition.start();
+      if (isListening) {
+        try { recognition.stop(); } catch {}
+        return;
+      }
+      recognition.lang = localStorage.getItem("storewise_language") === "kn" ? "kn-IN" : "en-IN";
+      try {
+        recognition.start();
+      } catch {
+        resetUi();
+      }
     });
   }
 

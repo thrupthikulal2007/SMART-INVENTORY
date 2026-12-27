@@ -506,7 +506,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (error) throw error;
 
         showAuthMessage(
-          `Confirmation email requested for ${targetEmail}. Check Inbox & Spam (if already confirmed earlier, please Sign in).`,
+          `Confirmation email requested for ${targetEmail}. This link is valid for 5 minutes. Check Inbox & Spam (if already confirmed earlier, please Sign in).`,
           "success"
         );
         startCooldown(60);
@@ -638,7 +638,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
 
           showAuthMessage(
-            `An account already exists for ${email}. If unconfirmed, a verification email was requested (check Inbox & Spam). If already confirmed earlier, please Sign in.`,
+            `An account already exists for ${email}. If unconfirmed, a verification email was requested (valid for 5 minutes — check Inbox & Spam). If already confirmed earlier, please Sign in.`,
             "success"
           );
           regResendCtrl.startCooldown(60);
@@ -650,7 +650,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           setTimeout(() => window.location.replace("index.html"), 700);
         } else {
           showAuthMessage(
-            `✅ Confirmation email sent to ${email}! Please check your Inbox (and Spam folder) and click the link to confirm your account.`,
+            `✅ Confirmation email sent to ${email}! Please check your Inbox (and Spam folder) and click the link within 5 minutes to confirm your account.`,
             "success"
           );
 

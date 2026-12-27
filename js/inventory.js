@@ -1401,7 +1401,49 @@ function exportCsv() {
   URL.revokeObjectURL(url);
 }
 
-// ── Voice Search (Speech Recognition) ─────────────────────────────
+// ── Voice Search (Improved Accuracy & Live Feedback) ──────────────
+function cleanInvVoiceTranscript(raw) {
+  return String(raw || "")
+    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(add|search|find|show|give me|please|get)\s+/i, "")
+    .trim();
+}
+
+function pickBestInvTranscript(alternatives, products) {
+  const cleaned = alternatives.map(cleanInvVoiceTranscript).filter(Boolean);
+  if (!cleaned.length) return "";
+  if (!Array.isArray(products) || !products.length) return cleaned[0];
+
+  for (const candidate of cleaned) {
+    const lower = candidate.toLowerCase();
+    const match = products.find((p) => {
+      const hay = [p.name, p.brand, p.sku, p.category].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(lower);
+    });
+    if (match) return candidate;
+  }
+
+  let bestText = cleaned[0];
+  let bestScore = 0;
+  for (const candidate of cleaned) {
+    const words = candidate.toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+    let score = 0;
+    for (const p of products) {
+      const hay = [p.name, p.brand, p.category].filter(Boolean).join(" ").toLowerCase();
+      for (const w of words) {
+        if (hay.includes(w)) score += w.length;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestText = candidate;
+    }
+  }
+  return bestText;
+}
+
 function setupVoiceSearch() {
   const voiceBtn = document.getElementById("voiceSearchBtn");
   const searchInput = document.getElementById("searchInput");
@@ -1416,43 +1458,81 @@ function setupVoiceSearch() {
   }
 
   const recognition = new SpeechRecognition();
-  recognition.lang = currentLanguage === "kn" ? "kn-IN" : "en-IN";
+  let isListening = false;
+  const defaultPlaceholder = searchInput.placeholder;
+
   recognition.continuous = false;
-  recognition.interimResults = false;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 5;
+
+  const resetUi = () => {
+    isListening = false;
+    voiceBtn.classList.remove("mic-active");
+    voiceBtn.title = "Voice search";
+    searchInput.placeholder = defaultPlaceholder;
+  };
 
   recognition.onstart = () => {
+    isListening = true;
     voiceBtn.classList.add("mic-active");
-    voiceBtn.title = "Listening... Speak now";
-    searchInput.placeholder = "Listening... Speak now...";
+    voiceBtn.title = "Listening… Click to stop";
+    searchInput.placeholder = "🎤 Listening… Speak product name";
+    showMessage("🎤 Listening… Speak clearly near the mic.");
   };
 
   recognition.onresult = (event) => {
-    let transcript = event.results[0][0].transcript || "";
-    // Clean trailing periods, commas, question marks from speech recognition
-    transcript = transcript.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "").trim();
-    searchInput.value = transcript;
-    currentPage = 1;
-    renderProducts();
-    showMessage(`Voice search: "${transcript}"`, "success");
+    const result = event.results[event.results.length - 1];
+    if (!result) return;
+
+    if (!result.isFinal) {
+      const liveText = cleanInvVoiceTranscript(result[0]?.transcript || "");
+      if (liveText) {
+        searchInput.value = liveText;
+        currentPage = 1;
+        renderProducts();
+      }
+      return;
+    }
+
+    const alternatives = [];
+    for (let i = 0; i < result.length; i++) {
+      if (result[i]?.transcript) alternatives.push(result[i].transcript);
+    }
+
+    const best = pickBestInvTranscript(alternatives, allProducts);
+    if (best) {
+      searchInput.value = best;
+      currentPage = 1;
+      renderProducts();
+      showMessage(`🎤 Voice search: "${best}"`, "success");
+    }
   };
 
   recognition.onerror = (event) => {
-    console.warn("Speech recognition error:", event.error);
-    voiceBtn.classList.remove("mic-active");
-    searchInput.placeholder = "Search name, category, brand, barcode or code…";
+    const msgs = {
+      "not-allowed": "Microphone permission blocked. Allow mic access in your browser bar.",
+      "no-speech": "No speech heard. Please try again and speak closer to the mic.",
+      "audio-capture": "No microphone found on this device.",
+      "network": "Voice search needs an internet connection."
+    };
+    if (event.error !== "aborted") {
+      showMessage(msgs[event.error] || `Voice search error: ${event.error}`, "error");
+    }
+    resetUi();
   };
 
-  recognition.onend = () => {
-    voiceBtn.classList.remove("mic-active");
-    voiceBtn.title = "Voice search";
-    searchInput.placeholder = "Search name, category, brand, barcode or code…";
-  };
+  recognition.onend = resetUi;
 
   voiceBtn.addEventListener("click", () => {
+    if (isListening) {
+      try { recognition.stop(); } catch {}
+      return;
+    }
+    recognition.lang = currentLanguage === "kn" ? "kn-IN" : "en-IN";
     try {
       recognition.start();
-    } catch (e) {
-      recognition.stop();
+    } catch {
+      resetUi();
     }
   });
 }
