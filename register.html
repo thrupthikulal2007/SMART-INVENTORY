@@ -3,46 +3,83 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Register | StoreWise</title>
+  <title>Register | Smart Inventory Management System</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="auth-page">
   <main class="auth-card">
-    <a class="logo" href="login.html">StoreWise</a>
+    <a class="logo" href="login.html">Smart Inventory Management System</a>
     <h1>Create your account</h1>
-    <p>Set up your shopkeeper account.</p>
+    <p>Set up your shopkeeper account to manage grocery inventory.</p>
 
-    <form id="registerForm">
+    <form id="registerForm" novalidate>
+      <!-- 1. Full Name -->
       <label>
-        Full name
-        <input name="full_name" required maxlength="100" autocomplete="name">
+        Full Name *
+        <input name="full_name" type="text" required maxlength="100" autocomplete="name" placeholder="e.g. Ramesh Kumar">
       </label>
 
+      <!-- 2. Username -->
       <label>
-        Shop name
-        <input name="shop_name" required maxlength="120">
-      </label>
-
-      <label>
-        Username
-        <input name="username" required minlength="3" maxlength="30"
+        Username *
+        <input name="username" type="text" required minlength="3" maxlength="30"
                pattern="[A-Za-z0-9_]+"
-               title="Use letters, numbers and underscores only">
+               title="Letters, numbers and underscores only (3-30 chars)"
+               autocomplete="username"
+               placeholder="e.g. ramesh_store">
       </label>
 
+      <!-- 3. Shop Name -->
       <label>
-        Email address
-        <input name="email" type="email" required autocomplete="email">
+        Shop Name *
+        <input name="shop_name" type="text" required maxlength="120" placeholder="e.g. Ramesh Super Market">
       </label>
 
+      <!-- 4. Email Address -->
       <label>
-        Password
-        <input name="password" type="password" required minlength="8"
-               autocomplete="new-password">
+        Email Address *
+        <input name="email" type="email" required autocomplete="email" placeholder="e.g. ramesh@example.com">
+      </label>
+
+      <!-- 5. Password -->
+      <label>
+        Password *
+        <div class="password-input-wrapper">
+          <input name="password" id="regPassword" type="password" required minlength="8"
+                 autocomplete="new-password" placeholder="At least 8 characters">
+          <button type="button" class="password-toggle-btn" data-target="regPassword" title="Show or hide password">
+            👁️
+          </button>
+        </div>
+        <div class="password-strength-container">
+          <div class="password-strength-bar">
+            <div id="passwordStrengthFill" class="password-strength-fill"></div>
+          </div>
+          <span id="passwordStrengthText" class="password-strength-text">Password strength: too short</span>
+        </div>
+      </label>
+
+      <!-- 6. Confirm Password -->
+      <label>
+        Confirm Password *
+        <div class="password-input-wrapper">
+          <input name="confirm_password" id="regConfirmPassword" type="password" required minlength="8"
+                 autocomplete="new-password" placeholder="Re-enter password to confirm">
+          <button type="button" class="password-toggle-btn" data-target="regConfirmPassword" title="Show or hide password">
+            👁️
+          </button>
+        </div>
       </label>
 
       <button id="registerButton" type="submit">Create account</button>
     </form>
+
+    <!-- Resend Verification Section -->
+    <div id="resendBox" class="resend-box">
+      <p style="margin: 0 0 6px 0; font-size: 13px;">Didn't receive verification email?</p>
+      <button id="resendVerificationBtn" type="button">Resend Verification Email</button>
+      <div id="resendTimer" style="font-size: 11px; color: var(--muted); margin-top: 4px;"></div>
+    </div>
 
     <p id="message" class="message" role="status"></p>
     <p>Already registered? <a href="login.html">Sign in</a></p>

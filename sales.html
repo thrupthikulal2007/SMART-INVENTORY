@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Inventory Management System | Sales Report</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="index.html">Smart Inventory Management System</a>
+    <nav class="main-nav">
+      <a href="index.html" class="nav-link" title="Dashboard">🏠 Dashboard</a>
+      <a href="inventory.html" class="nav-link" title="Inventory">📦 Inventory</a>
+      <a href="reorder.html" class="nav-link" title="Wholesale Supplier Reorder Sheet">📋 Reorder Sheet</a>
+      <a href="sales.html" class="nav-link active" title="Sales Report">📊 Sales</a>
+      <a href="javascript:void(0)" id="navKhataBtn" class="nav-link" title="Customer Credit & Udhar Ledger">📒 Khata</a>
+    </nav>
+    <div class="top-actions">
+      <button id="quickSaleButton" type="button" class="btn-pos" title="New Sale (Shortcut: F2)">🛒 New Sale <span class="shortcut-badge">F2</span></button>
+      <button id="themeButton" type="button" class="icon-btn" title="Toggle theme">🌙</button>
+      <button id="logoutButton" type="button" class="icon-btn" title="Sign out">⏻</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="welcome">
+      <div>
+        <h1>&#x1F4CA; Sales Report</h1>
+        <p id="welcomeText">Loading your sales&#x2026;</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <label for="reportDate" style="font-weight:600;">Date:</label>
+        <input id="reportDate" type="date" style="padding:7px 10px;border-radius:7px;border:1px solid var(--border,#ddd);background:var(--panel,#fff);color:inherit;">
+        <button id="todayBtn" type="button" class="secondary-button" style="margin:0;">Today</button>
+        <button id="refreshButton" type="button" style="margin:0;">&#x21BB; Refresh</button>
+      </div>
+    </section>
+
+    <p id="message" class="message" role="status"></p>
+
+    <!-- Summary cards -->
+    <section class="stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+      <article class="stat-card">
+        <span>Bills (selected day)</span>
+        <strong id="daySalesCount" style="font-size:28px;">0</strong>
+        <small id="selectedDateLabel" style="color:var(--muted);">&#x2014;</small>
+      </article>
+      <article class="stat-card">
+        <span>Items Sold (selected day)</span>
+        <strong id="dayItemsCount" style="font-size:28px;">0</strong>
+        <small>Total units sold</small>
+      </article>
+      <article class="stat-card">
+        <span>Revenue (selected day)</span>
+        <strong id="dayRevenue" style="font-size:24px;">&#8377;0.00</strong>
+        <small>Total collected</small>
+      </article>
+      <article class="stat-card">
+        <span>Profit (selected day)</span>
+        <strong id="dayProfit" class="accent-green" style="font-size:24px;">&#8377;0.00</strong>
+        <small>Revenue &#x2212; cost</small>
+      </article>
+      <article class="stat-card">
+        <span>All-time Revenue</span>
+        <strong id="allRevenue" style="font-size:24px;">&#8377;0.00</strong>
+        <small>Since start</small>
+      </article>
+      <article class="stat-card">
+        <span>All-time Profit</span>
+        <strong id="allProfit" class="accent-green" style="font-size:24px;">&#8377;0.00</strong>
+        <small>Since start</small>
+      </article>
+    </section>
+
+    <!-- Payment method breakdown -->
+    <section class="panel" style="margin-top:20px;">
+      <h2>&#x1F4B3; Payment Breakdown <span id="payDateLabel" style="font-weight:400;font-size:15px;color:var(--muted);"></span></h2>
+      <div id="paymentBreakdown" style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;">
+        <div class="pay-pill" id="payCash"><span>&#x1F4B5; Cash</span><strong id="cashAmt">&#8377;0.00</strong></div>
+        <div class="pay-pill" id="payUPI"><span>&#x1F4F1; UPI</span><strong id="upiAmt">&#8377;0.00</strong></div>
+        <div class="pay-pill" id="payCard"><span>&#x1F4B3; Card</span><strong id="cardAmt">&#8377;0.00</strong></div>
+      </div>
+    </section>
+
+    <!-- ── Monthly Financial Overview (Profit & Loss / P&L) ── -->
+    <section class="panel" style="margin-top:20px; border-top:4px solid #2563eb;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0;">📅 Monthly Financial Report (Money Spent vs Profit)</h2>
+          <small style="color:var(--muted);">Track how much your shop spent on inventory stock vs sales revenue &amp; net profit earned</small>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <label for="monthlySelect" style="font-weight:600; font-size:14px; margin:0;">Select Month:</label>
+          <select id="monthlySelect" style="width:auto; margin:0; padding:7px 12px; font-weight:600;"></select>
+        </div>
+      </div>
+
+      <!-- 5 Monthly KPI Cards -->
+      <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); margin-bottom:16px;">
+        <!-- 1. Money Spent on Stock Purchases -->
+        <article class="stat-card" style="border-left:4px solid #b91c1c;">
+          <span>🛒 Money Spent on Stock</span>
+          <strong id="monthSpentAmount" class="accent-red" style="font-size:24px;">₹0.00</strong>
+          <small id="monthPurchasesCount" class="card-hint">0 purchase batches</small>
+        </article>
+
+        <!-- 2. Revenue Earned from Sales -->
+        <article class="stat-card" style="border-left:4px solid #2563eb;">
+          <span>💵 Sales Revenue Collected</span>
+          <strong id="monthRevenueAmount" class="accent-blue" style="font-size:24px;">₹0.00</strong>
+          <small id="monthSalesCount" class="card-hint">0 customer bills</small>
+        </article>
+
+        <!-- 3. Cost of Goods Sold (COGS) -->
+        <article class="stat-card" style="border-left:4px solid #64748b;">
+          <span>📦 Cost of Goods Sold (COGS)</span>
+          <strong id="monthCogsAmount" class="accent-muted-strong" style="font-size:24px;">₹0.00</strong>
+          <small class="card-hint">Wholesale cost of sold items</small>
+        </article>
+
+        <!-- 4. Net Monthly Profit -->
+        <article class="stat-card stat-card-profit">
+          <span>📈 Net Monthly Profit</span>
+          <strong id="monthProfitAmount" class="accent-green" style="font-size:26px;">₹0.00</strong>
+          <small id="monthProfitMargin" class="card-hint accent-green-dark" style="font-weight:700;">0.0% Profit Margin</small>
+        </article>
+
+        <!-- 5. Net Cash Flow -->
+        <article class="stat-card" style="border-left:4px solid #7c3aed;">
+          <span>⚖️ Monthly Cash Balance</span>
+          <strong id="monthCashFlowAmount" class="accent-purple" style="font-size:24px;">₹0.00</strong>
+          <small class="card-hint">Revenue − Stock Purchases</small>
+        </article>
+      </div>
+
+      <!-- Top Profitable Items & Category Breakdown -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
+        <div class="subpanel-card">
+          <h3 style="margin:0 0 10px 0; font-size:15px; color:var(--text);">🏆 Top Profitable Products this Month</h3>
+          <div id="monthTopProductsList" style="font-size:13px;">
+            <p style="color:var(--muted); text-align:center; padding:10px;">Loading monthly product profits…</p>
+          </div>
+        </div>
+
+        <div class="subpanel-card">
+          <h3 style="margin:0 0 10px 0; font-size:15px; color:var(--text);">📊 Profit by Category this Month</h3>
+          <div id="monthCategoryProfitList" style="font-size:13px;">
+            <p style="color:var(--muted); text-align:center; padding:10px;">Loading monthly category profits…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Items sold that day -->
+    <section class="panel" style="margin-top:20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <h2>&#x1F9FE; Items sold on <span id="selectedDateLabel2" style="color:var(--blue);">&#x2014;</span></h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="exportSalesBtn" type="button" class="secondary-button" style="margin:0;">&#x1F4E4; Export CSV</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="pos-cart-table" style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th>Bill #</th>
+              <th>Time</th>
+              <th>Product</th>
+              <th>Qty</th>
+              <th>Rate</th>
+              <th>Line Total</th>
+              <th>Cost</th>
+              <th>Profit</th>
+              <th>Payment</th>
+            </tr>
+          </thead>
+          <tbody id="salesTableBody">
+            <tr><td colspan="9" style="text-align:center;padding:20px;">Loading&#x2026;</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Top selling products -->
+    <section class="panel" style="margin-top:20px;">
+      <h2>&#x1F3C6; Top Selling Products <span style="font-weight:400;font-size:14px;color:var(--muted);">(All Time)</span></h2>
+      <div style="overflow-x:auto;">
+        <table class="pos-cart-table" style="width:100%;border-collapse:collapse;margin-top:10px;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Product</th>
+              <th>Qty Sold</th>
+              <th>Revenue</th>
+              <th>Profit</th>
+            </tr>
+          </thead>
+          <tbody id="topProductsBody">
+            <tr><td colspan="5" style="text-align:center;padding:20px;">Loading&#x2026;</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PDF / Image Bill Import (Feature 3) -->
+    <section class="panel" style="margin-top:20px;">
+      <h2>&#x1F4F7; Import Bill from Image / PDF</h2>
+      <p style="color:var(--muted);font-size:14px;margin-bottom:12px;">
+        Upload a photo or scan of a purchase bill. The system will read it and extract product details automatically into CSV format.
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <label class="btn-import" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          &#x1F4C4; Choose Image / PDF
+          <input type="file" id="billImageInput" accept="image/*,.pdf" style="display:none;">
+        </label>
+        <button id="extractBillBtn" type="button" style="display:none;" class="btn-confirm-sale">&#x1F50D; Extract Items</button>
+        <span id="extractStatus" style="font-size:13px;color:var(--muted);"></span>
+      </div>
+
+      <!-- Image preview -->
+      <div id="billImagePreview" style="margin-top:12px;display:none;">
+        <img id="billPreviewImg" style="max-width:100%;max-height:300px;border-radius:8px;border:1px solid var(--border);" alt="Bill preview">
+      </div>
+
+      <!-- Extracted results -->
+      <div id="extractedResults" style="margin-top:14px;display:none;">
+        <h3 style="margin-bottom:8px;">Extracted Items</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">Review and edit before downloading CSV.</p>
+        <div style="overflow-x:auto;">
+          <table class="pos-cart-table" style="width:100%;border-collapse:collapse;">
+            <thead>
+              <tr>
+                <th>Product Name</th>
+                <th>Quantity</th>
+                <th>Unit</th>
+                <th>Price (&#8377;)</th>
+                <th>Remove</th>
+              </tr>
+            </thead>
+            <tbody id="extractedItemsBody"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="downloadExtractedCsv" type="button" class="btn-confirm-sale">&#x1F4E5; Download CSV</button>
+          <button id="addExtractedToInventory" type="button" style="background:#2457d6;">&#x1F4E6; Add to Inventory</button>
+          <button id="clearExtracted" type="button" class="secondary-button" style="margin:0;">Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- POS Modal -->
+    <div id="saleModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="saleModalTitle">
+      <div class="modal-card pos-card">
+        <div class="modal-header">
+          <h2 id="saleModalTitle">🛒 New Sale</h2>
+          <button id="closeSaleModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+        </div>
+        <div class="pos-search-row">
+          <input id="posSearchInput" type="search" placeholder="Search product by name, brand or category…" autocomplete="off">
+          <button id="posVoiceBtn" type="button" class="mic-btn" title="Voice search">🎤</button>
+          <ul id="posSearchResults" class="pos-dropdown" style="display:none;"></ul>
+        </div>
+        <div class="pos-cart-wrap">
+          <table class="pos-cart-table">
+            <thead>
+              <tr><th>Product</th><th>Price</th><th>Qty</th><th>Line Total</th><th></th></tr>
+            </thead>
+            <tbody id="posCartBody">
+              <tr id="posEmptyRow"><td colspan="5" style="text-align:center;color:var(--muted);padding:20px;">Search and add products above.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pos-footer">
+          <div class="pos-totals">
+            <div class="pos-total-row"><span>Subtotal</span><strong id="posSubtotal">₹0.00</strong></div>
+            <div class="pos-total-row">
+              <label for="posDiscount">Discount (₹)</label>
+              <input id="posDiscount" type="number" min="0" step="0.01" value="0" style="width:90px;text-align:right;">
+            </div>
+            <div class="pos-total-row grand"><span>Grand Total</span><strong id="posGrandTotal">₹0.00</strong></div>
+          </div>
+          <div class="pos-payment-row" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label>Payment
+              <select id="posPaymentMethod">
+                <option value="cash">💵 Cash</option>
+                <option value="UPI">📱 UPI</option>
+                <option value="card">💳 Card</option>
+                <option value="credit">📒 Udhar / Credit (Khata)</option>
+              </select>
+            </label>
+            <label id="posCustomerContactLabel">Customer Mobile / Name
+              <input id="posCustomerContact" type="text" placeholder="e.g. Ramesh - 9876543210" style="margin-top:6px;">
+            </label>
+          </div>
+          <p id="posMessage" class="pos-msg" style="display:none;"></p>
+          <div class="modal-actions" style="display:flex; justify-content:space-between; align-items:center;">
+            <small style="color:var(--muted); font-size:12px;">⚡ Shortcuts: <kbd>Ctrl+Enter</kbd> to Pay | <kbd>Esc</kbd> to Cancel</small>
+            <div style="display:flex; gap:8px;">
+              <button id="confirmSaleBtn" type="button" class="btn-confirm-sale">✅ Confirm &amp; Pay</button>
+              <button id="cancelSaleBtn"  type="button" class="secondary-button" style="margin-top:0;">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bill Receipt Modal -->
+    <div id="billModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+      <div class="modal-card bill-card">
+        <div class="modal-header">
+          <h2>🧾 Bill Receipt</h2>
+          <button id="closeBillModal" type="button" class="close-btn">&times;</button>
+        </div>
+        <div id="billContent" class="bill-content"></div>
+        <div class="modal-actions">
+          <button id="printBillBtn" type="button">🖨️ Print</button>
+          <button id="closeBillBtn" type="button" class="secondary-button" style="margin-top:0;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Customer Khata / Credit Ledger Modal -->
+    <div id="khataModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+      <div class="modal-card" style="max-width:720px;">
+        <div class="modal-header">
+          <h2>📒 Customer Khata &amp; Udhar Ledger</h2>
+          <button id="closeKhataModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+        </div>
+        <div style="padding:16px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+            <div class="khata-due-box">
+              <span class="accent-red" style="font-size:12px; font-weight:700;">Total Pending Udhar:</span>
+              <strong id="khataTotalDue" class="accent-red" style="font-size:20px; display:block; margin-top:4px;">₹0.00</strong>
+            </div>
+            <div class="khata-count-box">
+              <span style="font-size:12px; color:var(--muted); font-weight:700;">Active Khata Customers:</span>
+              <strong id="khataCustomerCount" style="font-size:20px; display:block; margin-top:4px;">0</strong>
+            </div>
+          </div>
+
+          <input type="search" id="khataSearchInput" placeholder="Search customer name or mobile number…" style="margin-bottom:10px;">
+
+          <div style="max-height:280px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+            <table class="modal-table" id="khataTable">
+              <thead>
+                <tr>
+                  <th>Customer Name</th>
+                  <th>Phone Number</th>
+                  <th>Pending Balance</th>
+                  <th>Last Credit Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="khataTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-actions" style="padding:12px 16px; display:flex; justify-content:flex-end;">
+          <button id="dismissKhataBtn" type="button" class="secondary-button" style="margin-top:0;">Close</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- PDF.js & Tesseract.js for OCR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/notifications.js"></script>
+  <script src="js/bill-import.js"></script>
+  <script src="js/sales.js"></script>
+  <script src="js/pos.js"></script>
+</body>
+</html>

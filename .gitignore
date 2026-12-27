@@ -7,3 +7,5 @@ Thumbs.db
 
 # Backup files
 *.backup
+backups/
+.storewise-notify-state.json

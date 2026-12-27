@@ -1,0 +1,18 @@
+{
+  "name": "Smart Inventory Management System",
+  "short_name": "Smart Inventory",
+  "description": "Smart grocery inventory, POS billing, supplier reorder, and background stock/expiry alerts.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#2457d6",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

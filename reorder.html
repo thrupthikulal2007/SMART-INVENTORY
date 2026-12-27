@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Inventory Management System | Wholesale Supplier Reorder Sheet</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- ── Shared Top Navigation ──────────────────────────── -->
+  <header class="topbar">
+    <a class="logo" href="index.html">Smart Inventory Management System</a>
+    <nav class="main-nav">
+      <a href="index.html" class="nav-link" title="Dashboard">🏠 Dashboard</a>
+      <a href="inventory.html" class="nav-link" title="Inventory">📦 Inventory</a>
+      <a href="reorder.html" class="nav-link active" title="Wholesale Supplier Reorder Sheet">📋 Reorder Sheet</a>
+      <a href="sales.html" class="nav-link" title="Sales Report">📊 Sales</a>
+      <a href="javascript:void(0)" id="navKhataBtn" class="nav-link" title="Customer Credit &amp; Udhar Ledger">📒 Khata</a>
+    </nav>
+    <div class="top-actions">
+      <button id="quickSaleButton" type="button" class="btn-pos" title="New Sale (Shortcut: F2)">
+        🛒 New Sale <span class="shortcut-badge">F2</span>
+      </button>
+      <button id="themeButton" type="button" class="icon-btn" title="Toggle theme">🌙</button>
+      <button id="logoutButton" type="button" class="icon-btn" title="Sign out">⏻</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Page Header -->
+    <section class="welcome">
+      <div>
+        <h1>📋 Wholesale Supplier Reorder Sheet</h1>
+        <p id="welcomeText" style="color:var(--muted); margin-top:4px;">
+          Live procurement hub: Automatically calculates suggested wholesale reorder quantities based on sales velocity and low-stock thresholds.
+        </p>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button id="refreshReorderBtn" type="button" class="secondary-button" style="margin:0;">↻ Refresh</button>
+        <button id="printReorderBtn" type="button" class="secondary-button" style="margin:0;">🖨️ Print Purchase Order</button>
+      </div>
+    </section>
+
+    <!-- KPI Summary Cards -->
+    <section class="stats" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
+      <article class="stat-card" style="border-left:4px solid #b91c1c;">
+        <span>Items to Reorder</span>
+        <strong id="statReorderCount" class="accent-red" style="font-size:28px;">0</strong>
+        <small class="card-hint">At or below threshold</small>
+      </article>
+
+      <article class="stat-card" style="border-left:4px solid #dc2626;">
+        <span>Out of Stock</span>
+        <strong id="statOutOfStockCount" class="accent-danger" style="font-size:28px;">0</strong>
+        <small class="card-hint">Zero stock remaining</small>
+      </article>
+
+      <article class="stat-card" style="border-left:4px solid #2563eb;">
+        <span>Est. Purchase Budget</span>
+        <strong id="statTotalBudget" class="accent-blue" style="font-size:26px;">₹0.00</strong>
+        <small class="card-hint">Estimated cost for suggested order</small>
+      </article>
+
+      <article class="stat-card" style="border-left:4px solid #16a34a;">
+        <span>Total Units to Order</span>
+        <strong id="statTotalUnits" class="accent-green" style="font-size:28px;">0</strong>
+        <small class="card-hint">Combined order volume</small>
+      </article>
+    </section>
+
+    <!-- Main Panel -->
+    <section class="panel" style="margin-top:20px;">
+      <div class="section-heading" style="flex-wrap:wrap; gap:12px; align-items:center;">
+        <div>
+          <h2 style="margin:0;">Wholesale Order Items</h2>
+          <span id="reorderFilterBadge" class="filter-indicator" style="display:none;"></span>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <!-- Place & Send Order -->
+          <button id="placeOrderBtn" type="button" class="btn-confirm-sale" style="padding:10px 16px; font-size:14px;" title="Review selected items, enter supplier number, and place/send order">
+            📦 Order Selected (<span id="selectedOrderCount">0</span>)
+          </button>
+
+          <!-- Export CSV -->
+          <button id="downloadCsvBtn" type="button" class="secondary-button" style="margin:0;" title="Download reorder sheet as CSV spreadsheet">
+            📥 Download CSV
+          </button>
+
+          <!-- Import Bill / Invoice -->
+          <button id="importPdfBillBtn" type="button" class="btn-import" style="background:#7c3aed;" title="Auto-scan supplier invoice PDF or photo to update inventory">
+            🧾 Import Supplier Bill
+          </button>
+
+          <!-- Add Multiple Items / CSV -->
+          <button id="importCsvButton" type="button" class="btn-import" style="background:#0284c7;" title="Add multiple products at once via CSV or Excel">
+            📥 Add Multiple Items / CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Controls Row -->
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin:16px 0;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; flex:1; max-width:680px;">
+          <!-- Search input -->
+          <input type="search" id="reorderSearchInput" name="reorder_product_search" autocomplete="off" placeholder="Search product name, brand, SKU..." style="flex:1; min-width:200px;">
+
+          <!-- Category filter -->
+          <select id="reorderCategoryFilter" autocomplete="off" style="width:auto; margin:0; padding:8px 12px;">
+            <option value="all">All Categories</option>
+            <option value="Groceries">Groceries</option>
+            <option value="Beverages">Beverages</option>
+            <option value="Snacks">Snacks</option>
+            <option value="Household items">Household items</option>
+          </select>
+
+          <!-- Urgency filter tabs -->
+          <div class="filter-tabs" style="margin:0;">
+            <button type="button" class="filter-tab active" data-filter="low_stock">Low &amp; Out of Stock</button>
+            <button type="button" class="filter-tab" data-filter="out_of_stock">Out of Stock Only</button>
+            <button type="button" class="filter-tab" data-filter="all">All Products</button>
+          </div>
+        </div>
+
+        <!-- Selected row count / budget summary -->
+        <div style="font-size:13px; color:var(--muted); text-align:right;">
+          Showing <strong id="visibleRowCount" style="color:var(--text);">0</strong> items |
+          Selected: <strong id="visibleSelectedCount" style="color:var(--text);">0</strong> |
+          Selected Budget: <strong id="visibleBudgetAmount" class="accent-blue" style="font-size:15px;">₹0.00</strong>
+        </div>
+      </div>
+
+      <!-- Reorder Table -->
+      <div class="table-wrap">
+        <table class="pos-cart-table" id="reorderMainTable" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="width:40px; text-align:center;">
+                <input type="checkbox" id="selectAllCheckbox" checked title="Select/Deselect all">
+              </th>
+              <th>Product Details</th>
+              <th>Category</th>
+              <th>Current Stock</th>
+              <th>Threshold</th>
+              <th>Order History</th>
+              <th style="width:120px;">Order Qty</th>
+              <th>Cost/Unit</th>
+              <th style="text-align:right;">Est. Line Cost</th>
+            </tr>
+          </thead>
+          <tbody id="reorderTableBody">
+            <tr>
+              <td colspan="9" style="text-align:center; padding:32px; color:var(--muted);">
+                Loading inventory items…
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Recent Purchase Orders Panel -->
+    <section class="panel" style="margin-top:20px;">
+      <div class="section-heading" style="flex-wrap:wrap; gap:10px; align-items:center;">
+        <div>
+          <h2 style="margin:0;">📜 Placed Supplier Orders</h2>
+          <small style="color:var(--muted);">Orders sent to suppliers — click "Mark Received" when goods arrive to add quantities into inventory automatically.</small>
+        </div>
+        <button id="refreshOrdersBtn" type="button" class="secondary-button" style="margin:0; font-size:13px;">↻ Refresh Orders</button>
+      </div>
+      <div class="table-wrap" style="margin-top:12px;">
+        <table class="pos-cart-table" id="recentOrdersTable" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th>Order #</th>
+              <th>Date</th>
+              <th>Supplier &amp; Number</th>
+              <th>Items Ordered</th>
+              <th>Est. Total</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="recentOrdersBody">
+            <tr><td colspan="7" style="text-align:center; padding:20px; color:var(--muted);">Loading placed orders…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Place & Send Purchase Order Modal -->
+  <div id="placeOrderModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="placeOrderTitle">
+    <div class="modal-card" style="max-width:740px; width:95vw; max-height:90vh; display:flex; flex-direction:column;">
+      <div class="modal-header">
+        <div>
+          <h2 id="placeOrderTitle" style="margin:0;">📦 Send &amp; Place Wholesale Order</h2>
+          <small style="color:var(--muted);">Automatically email order details straight to your supplier from your store Gmail (no external site needed)</small>
+        </div>
+        <button id="closePlaceOrderModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <div style="padding:16px 20px; overflow-y:auto; flex:1;">
+        <!-- Sender Gmail Status + One-Time Setup -->
+        <details id="poSenderSetupDetails" class="notif-settings-details" style="margin-bottom:14px;">
+          <summary id="poSenderSetupSummary">⚙️ Store Sender Gmail (Optional 1-Time Setup)</summary>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:10px; align-items:end;">
+            <label style="font-size:12px;">
+              Your Store Gmail Address
+              <input id="poCfgSenderEmail" name="store_sender_email" type="email" autocomplete="off" value="SmartInventory1234@gmail.com" placeholder="SmartInventory1234@gmail.com">
+            </label>
+            <label style="font-size:12px;">
+              16-Character Google App Password
+              <input id="poCfgAppPassword" name="store_smtp_app_key" type="text" autocomplete="off" class="masked-secret-input" placeholder="Paste 16-letter App Password">
+            </label>
+            <div>
+              <button id="poSaveSenderCfgBtn" type="button" class="btn-pos" style="width:100%; margin:0; padding:10px 14px; font-size:13px;">💾 Save Gmail Setup</button>
+            </div>
+          </div>
+          <small id="poCfgStatusMsg" style="display:block; margin-top:6px; color:var(--muted);"></small>
+        </details>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:14px;">
+          <label>
+            Supplier Email Address *
+            <input id="poSupplierEmail" name="po_supplier_email" type="email" autocomplete="off" placeholder="e.g. supplier@gmail.com" maxlength="120">
+          </label>
+          <label>
+            Supplier / Shop Name
+            <input id="poSupplierName" type="text" placeholder="e.g. Manjunath Wholesale" maxlength="120">
+          </label>
+          <label>
+            Supplier Phone (optional)
+            <input id="poSupplierPhone" type="tel" placeholder="e.g. 9876543210" maxlength="20">
+          </label>
+          <label>
+            Delivery Note (optional)
+            <input id="poNotes" type="text" placeholder="e.g. Deliver tomorrow 9 AM" maxlength="200">
+          </label>
+        </div>
+
+        <div class="subpanel-card" style="margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:14px;">Order Items (<span id="poItemCount">0</span>)</strong>
+            <strong id="poGrandTotal" class="accent-blue" style="font-size:16px;">₹0.00</strong>
+          </div>
+          <div style="max-height:210px; overflow-y:auto;">
+            <table class="modal-table" style="margin-top:0; min-width:0; width:100%;">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th style="width:125px;">Order Qty</th>
+                  <th>Cost/Unit</th>
+                  <th style="text-align:right;">Line Total</th>
+                  <th style="width:36px;"></th>
+                </tr>
+              </thead>
+              <tbody id="poItemsPreviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <label style="font-size:13px;">
+          Order Message to Send
+          <textarea id="poMessagePreview" rows="5" style="width:100%; margin-top:6px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--panel); color:var(--text); font-family:monospace; font-size:12px; box-sizing:border-box;"></textarea>
+        </label>
+
+        <div id="poDispatchBox" class="dash-month-box" style="display:none; margin-top:12px;">
+          <div id="poDispatchMsg" style="font-weight:700; margin-bottom:8px;"></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="poSendDirectEmailBtn" type="button" class="btn-pos" style="margin:0; padding:8px 14px; font-size:13px; display:none;">✉️ Send Email Directly Now</button>
+            <a id="poMailtoFallbackBtn" href="#" class="secondary-button" style="text-decoration:none; padding:8px 14px; font-size:13px; display:none;">✉️ Open Mail App</a>
+            <button id="poCopyAfterSaveBtn" type="button" class="secondary-button" style="margin:0; font-size:13px;">📋 Copy Message</button>
+          </div>
+        </div>
+
+        <p id="poFormError" class="pos-msg" style="display:none; margin-top:10px;"></p>
+      </div>
+
+      <div class="modal-actions" style="padding:12px 20px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border);">
+        <button id="poCopyMsgBtn" type="button" class="secondary-button" style="margin:0;">📋 Copy Details</button>
+        <div style="display:flex; gap:8px;">
+          <button id="confirmPlaceOrderBtn" type="button" class="btn-confirm-sale" style="padding:10px 18px; font-size:14px;">📤 Save &amp; Send Order</button>
+          <button id="dismissPlaceOrderBtn" type="button" class="secondary-button" style="margin:0;">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POS Sale Modal (Shared) -->
+  <div id="saleModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-card pos-card">
+      <div class="modal-header">
+        <h2>🛒 Quick Counter Sale</h2>
+        <button id="closeSaleModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="pos-search-row">
+        <input type="text" id="posSearchInput" placeholder="Type product name, brand, SKU or code…" autocomplete="off">
+        <button type="button" id="posVoiceBtn" class="pos-voice-btn" title="Voice search">🎤</button>
+        <ul id="posSearchResults" class="pos-search-dropdown" style="display:none;"></ul>
+      </div>
+      <div class="pos-cart-wrap">
+        <table class="pos-cart-table">
+          <thead>
+            <tr><th>Product</th><th>Rate</th><th style="width:90px;">Qty</th><th>Amount</th><th></th></tr>
+          </thead>
+          <tbody id="posCartBody">
+            <tr id="posEmptyRow"><td colspan="5" style="text-align:center;color:var(--muted);padding:20px;">Add products using the search box above.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pos-footer">
+        <div class="pos-totals">
+          <div class="pos-total-row"><span>Subtotal</span><strong id="posSubtotal">₹0.00</strong></div>
+          <div class="pos-total-row">
+            <label for="posDiscount">Discount (₹)</label>
+            <input id="posDiscount" type="number" min="0" step="0.01" value="0" style="width:90px;text-align:right;">
+          </div>
+          <div class="pos-total-row grand"><span>Grand Total</span><strong id="posGrandTotal">₹0.00</strong></div>
+        </div>
+        <div class="pos-payment-row" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <label>Payment Method
+            <select id="posPaymentMethod">
+              <option value="cash">Cash</option>
+              <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
+              <option value="card">Card</option>
+              <option value="credit">📒 Udhar / Credit (Khata)</option>
+            </select>
+          </label>
+          <label id="posCustomerContactLabel">Customer Mobile / Name
+            <input id="posCustomerContact" type="text" placeholder="e.g. Ramesh - 9876543210" style="margin-top:6px;">
+          </label>
+        </div>
+        <p id="posMessage" class="pos-msg" style="display:none;"></p>
+        <div class="modal-actions" style="display:flex; justify-content:space-between; align-items:center;">
+          <small style="color:var(--muted); font-size:12px;">⚡ Shortcuts: <kbd>Ctrl+Enter</kbd> to Pay | <kbd>Esc</kbd> to Cancel</small>
+          <div style="display:flex; gap:8px;">
+            <button id="confirmSaleBtn" type="button" class="btn-confirm-sale">Confirm &amp; Pay</button>
+            <button id="cancelSaleBtn" type="button" class="secondary-button" style="margin-top:0;">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bill Receipt Modal -->
+  <div id="billModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-card bill-card">
+      <div class="modal-header">
+        <h2>🧾 Bill Receipt</h2>
+        <button id="closeBillModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="billContent" class="bill-content"></div>
+      <div class="modal-actions">
+        <button id="printBillBtn" type="button">Print Receipt</button>
+        <button id="closeBillBtn" type="button" class="secondary-button" style="margin-top:0;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Khata / Credit Ledger Modal -->
+  <div id="khataModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:720px;">
+      <div class="modal-header">
+        <h2>📒 Customer Khata &amp; Udhar Ledger</h2>
+        <button id="closeKhataModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+      </div>
+      <div style="padding:16px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div class="khata-due-box">
+            <span class="accent-red" style="font-size:12px; font-weight:700;">Total Pending Udhar:</span>
+            <strong id="khataTotalDue" class="accent-red" style="font-size:20px; display:block; margin-top:4px;">₹0.00</strong>
+          </div>
+          <div class="khata-count-box">
+            <span style="font-size:12px; color:var(--muted); font-weight:700;">Active Khata Customers:</span>
+            <strong id="khataCustomerCount" style="font-size:20px; display:block; margin-top:4px;">0</strong>
+          </div>
+        </div>
+        <input type="search" id="khataSearchInput" placeholder="Search customer name or mobile number…" style="margin-bottom:10px;">
+        <div style="max-height:280px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+          <table class="modal-table" id="khataTable">
+            <thead>
+              <tr>
+                <th>Customer Name</th>
+                <th>Phone Number</th>
+                <th>Pending Balance</th>
+                <th>Last Credit Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="khataTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-actions" style="padding:12px 16px; display:flex; justify-content:flex-end;">
+        <button id="dismissKhataBtn" type="button" class="secondary-button" style="margin-top:0;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF.js & Tesseract for Invoice OCR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/notifications.js"></script>
+  <script src="js/bulk-import.js"></script>
+  <script src="js/bill-import.js"></script>
+  <script src="js/reorder.js"></script>
+  <script src="js/pos.js"></script>
+</body>
+</html>

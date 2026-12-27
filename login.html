@@ -3,32 +3,65 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login | StoreWise</title>
+  <title>Login | Smart Inventory Management System</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="auth-page">
   <main class="auth-card">
-    <a class="logo" href="login.html">StoreWise</a>
+    <a class="logo" href="login.html">Smart Inventory Management System</a>
     <h1>Welcome back</h1>
     <p>Sign in to manage your shop inventory.</p>
 
-    <form id="loginForm">
+    <form id="loginForm" novalidate>
       <label>
-        Email address
-        <input name="email" type="email" required autocomplete="email">
+        Email address or Username
+        <input name="email_or_username" type="text" required autocomplete="username" placeholder="Enter your email or username">
       </label>
 
       <label>
         Password
-        <input name="password" type="password" required autocomplete="current-password">
+        <div class="password-input-wrapper">
+          <input name="password" id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password">
+          <button type="button" class="password-toggle-btn" data-target="loginPassword" title="Show or hide password">
+            👁️
+          </button>
+        </div>
       </label>
 
       <button id="loginButton" type="submit">Sign in</button>
     </form>
 
-    <button id="resetButton" class="secondary-button" type="button">
+    <button id="toggleForgotBtn" class="secondary-button" type="button" style="margin-top: 10px; width: 100%;">
       Forgot password?
     </button>
+
+    <!-- Forgot Password Collapsible Box -->
+    <div id="forgotSection" class="forgot-section">
+      <h3 style="margin: 0 0 8px 0; font-size: 15px;">Reset your password</h3>
+      <p style="margin: 0 0 10px 0; font-size: 13px; color: var(--muted);">
+        Enter your registered email address and we'll send you a password reset link.
+      </p>
+      <div style="display: flex; gap: 8px;">
+        <input id="forgotEmailInput" type="email" placeholder="registered.email@example.com" style="margin-top: 0; flex: 1;">
+        <button id="sendResetBtn" type="button" style="padding: 10px 14px; font-size: 13px; white-space: nowrap;">
+          Send Link
+        </button>
+      </div>
+      <div id="forgotTimer" style="font-size: 12px; color: var(--muted); margin-top: 6px;"></div>
+    </div>
+
+    <!-- Resend Confirmation Box (shown automatically if email is unconfirmed or link expired) -->
+    <div id="loginResendBox" class="resend-box">
+      <p style="margin: 0 0 6px 0; font-size: 13px; font-weight: 600;">Email not confirmed yet?</p>
+      <p style="margin: 0 0 8px 0; font-size: 12px; color: var(--muted);">
+        Enter your registered email below to send a fresh confirmation link.
+      </p>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <input id="loginResendEmail" type="email" placeholder="your.email@example.com" style="margin-top: 0; flex: 1;">
+        <button id="loginResendBtn" type="button" style="margin-top: 0; white-space: nowrap;">Resend Link</button>
+      </div>
+      <div id="loginResendTimer" style="font-size: 11px; color: var(--muted); margin-top: 6px;"></div>
+    </div>
 
     <p id="message" class="message" role="status"></p>
     <p>New to StoreWise? <a href="register.html">Create an account</a></p>

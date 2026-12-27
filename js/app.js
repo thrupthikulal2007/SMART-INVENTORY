@@ -835,6 +835,223 @@ function setupRealtimeSync() {
   }
 }
 
+// Feature 7: Bill (image/PDF) import
+let billImportRows = [];
+
+function billImportMsg(text, type) {
+  const el = document.getElementById("billImportStatus");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "message " + (type || "");
+}
+
+function parseBillText(text) {
+  const rows = [];
+  const lines = (text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const skipRe = /total|subtotal|tax|grand|bill|invoice|date|thank|cash|change|discount|qty|price|amount|s\.?no|sr\.?no/i;
+  for (const line of lines) {
+    if (skipRe.test(line) && !/\d/.test(line.replace(/[^0-9]/g, ""))) continue;
+    // find numbers
+    const numMatches = line.match(/\d+(?:\.\d+)?/g);
+    if (!numMatches || numMatches.length === 0) continue;
+    // skip obvious total lines
+    if (/total|grand|subtotal|tax/i.test(line)) continue;
+    // name = part before first number
+    const firstNumIdx = line.search(/\d/);
+    let name = firstNumIdx > 0 ? line.slice(0, firstNumIdx).trim() : line;
+    // remove trailing non-alphanumeric
+    name = name.replace(/[^A-Za-z0-9 &\-]/g, "").trim();
+    if (!name || name.length < 2) {
+      // fallback: use whole line as name
+      name = line.replace(/\d+(?:\.\d+)?/g, "").trim() || "Item";
+    }
+    const nums = numMatches.map(Number);
+    let qty = nums[0] || 1;
+    let price = nums.length >= 2 ? nums[1] : 0;
+    // if qty looks like price (large) and price 0, adjust
+    if (qty > 1000 && price === 0) { price = qty; qty = 1; }
+    rows.push({
+      user_id: currentUser.id,
+      name: name,
+      category: "Groceries",
+      unit: "piece",
+      quantity: qty,
+      low_stock_threshold: 5,
+      purchase_price: 0,
+      selling_price: price,
+      brand: null,
+      sku: null,
+      expiry_date: null
+    });
+  }
+  // de-dup by name
+  const seen = new Set();
+  const unique = [];
+  for (const r of rows) {
+    const key = r.name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(r);
+  }
+  return unique;
+}
+
+async function extractTextFromImage(file) {
+  billImportMsg("Running OCR on image… this may take a moment.", "");
+  if (!window.Tesseract) throw new Error("OCR library not loaded.");
+  const { data } = await Tesseract.recognize(file, "eng");
+  return data?.text || "";
+}
+
+async function extractTextFromPdf(file) {
+  billImportMsg("Extracting text from PDF…", "");
+  if (!window.pdfjsLib) throw new Error("PDF library not loaded.");
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  let text = "";
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    text += content.items.map((it) => it.str).join(" ") + "\n";
+  }
+  return text;
+}
+function renderBillImportTable() {
+  const tbody = document.getElementById("billImportTableBody");
+  if (!tbody) return;
+  if (!billImportRows.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px;">No products extracted. Try a clearer image or edit manually.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = billImportRows
+    .map((r, idx) => `
+      <tr>
+        <td><input data-idx="${idx}" data-field="name" value="${escapeHtml(r.name)}" style="width:120px;"></td>
+        <td>
+          <select data-idx="${idx}" data-field="category" style="width:110px;">
+            ${["Groceries","Beverages","Snacks","Household items"].map(c => `<option ${r.category===c?"selected":""}>${c}</option>`).join("")}
+          </select>
+        </td>
+        <td><input data-idx="${idx}" data-field="unit" value="${escapeHtml(r.unit)}" style="width:70px;"></td>
+        <td><input data-idx="${idx}" data-field="quantity" type="number" value="${r.quantity}" style="width:60px;"></td>
+        <td><input data-idx="${idx}" data-field="low_stock_threshold" type="number" value="${r.low_stock_threshold}" style="width:60px;"></td>
+        <td><input data-idx="${idx}" data-field="purchase_price" type="number" step="0.01" value="${r.purchase_price}" style="width:70px;"></td>
+        <td><input data-idx="${idx}" data-field="selling_price" type="number" step="0.01" value="${r.selling_price}" style="width:70px;"></td>
+        <td><input data-idx="${idx}" data-field="sku" value="${escapeHtml(r.sku || "")}" style="width:80px;"></td>
+        <td><button type="button" class="small-button" data-bill-remove="${idx}" style="background:#dc2626;">✕</button></td>
+      </tr>
+    `).join("");
+  // wire inputs
+  tbody.querySelectorAll("input,select").forEach((el) => {
+    el.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.idx);
+      const field = e.target.dataset.field;
+      if (!billImportRows[idx]) return;
+      let val = e.target.value;
+      if (["quantity","low_stock_threshold","purchase_price","selling_price"].includes(field)) val = Number(val);
+      if (val === "") val = null;
+      billImportRows[idx][field] = val;
+    });
+  });
+  tbody.querySelectorAll("button[data-bill-remove]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.billRemove);
+      billImportRows.splice(idx, 1);
+      renderBillImportTable();
+    });
+  });
+}
+
+function openBillImportModal() {
+  document.getElementById("billImportModal").style.display = "flex";
+}
+
+function closeBillImportModal() {
+  document.getElementById("billImportModal").style.display = "none";
+  billImportRows = [];
+  renderBillImportTable();
+}
+
+async function handleBillImport(event) {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  billImportRows = [];
+  openBillImportModal();
+  try {
+    let text = "";
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      text = await extractTextFromPdf(file);
+    } else {
+      text = await extractTextFromImage(file);
+    }
+    billImportRows = parseBillText(text);
+    // attach user_id
+    billImportRows.forEach((r) => (r.user_id = currentUser.id));
+    billImportMsg(`Extracted ${billImportRows.length} product(s). Review/edit then import.`, "success");
+    renderBillImportTable();
+  } catch (err) {
+    billImportMsg("Import failed: " + (err.message || err), "error");
+  }
+}
+
+async function confirmBillImport() {
+  if (!billImportRows.length) {
+    billImportMsg("No rows to import.", "error");
+    return;
+  }
+  billImportMsg("Importing…", "");
+  try {
+    const { error } = await client().from("products").insert(billImportRows);
+    if (error) throw error;
+    billImportMsg(`Imported ${billImportRows.length} products.`, "success");
+    await loadProducts(true);
+    // also download CSV
+    exportBillCsv();
+    setTimeout(closeBillImportModal, 1200);
+  } catch (err) {
+    billImportMsg("Import failed: " + (err.message || err), "error");
+  }
+}
+
+function exportBillCsv() {
+  if (!billImportRows.length) return;
+  const columns = [["Product","name"],["Category","category"],["Brand","brand"],["Quantity","quantity"],["Unit","unit"],["Low stock threshold","low_stock_threshold"],["Purchase price","purchase_price"],["Selling price","selling_price"],["SKU","sku"],["Expiry date","expiry_date"]];
+  const quote = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const rows = [columns.map(([h]) => quote(h)).join(",")];
+  billImportRows.forEach((r) => rows.push(columns.map(([,k]) => quote(r[k])).join(",")));
+  const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "storewise-bill-import.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+// simpler: fetch with id
+async function refreshTodayWidget() {
+  try {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const { data: sales } = await client().from("sales").select("id,total_amount,grand_total,status,sale_date,created_at");
+    const { data: items } = await client().from("sale_items").select("line_total,unit_cost,quantity,sale_id");
+    const todaySales = (sales || []).filter((s) => (s.status || "completed") === "completed" && new Date(s.sale_date || s.created_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) === today);
+    let rev = 0, profit = 0;
+    todaySales.forEach((s) => { rev += Number(s.total_amount || s.grand_total || 0); });
+    const ids = new Set(todaySales.map((s) => s.id));
+    (items || []).forEach((it) => {
+      if (!ids.has(it.sale_id)) return;
+      profit += Number(it.line_total || 0) - Number(it.unit_cost || 0) * Number(it.quantity || 0);
+    });
+    const elC = document.getElementById("todaySalesCount");
+    const elR = document.getElementById("todayRevenue");
+    const elP = document.getElementById("todayProfit");
+    if (elC) elC.textContent = todaySales.length;
+    if (elR) elR.textContent = "₹" + rev.toFixed(2);
+    if (elP) elP.textContent = "₹" + profit.toFixed(2);
+  } catch (e) { console.warn(e); }
+}
 document.addEventListener("DOMContentLoaded", async () => {
   if (!client()) {
     showMessage(
@@ -879,6 +1096,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     csvInput.click();
   });
   csvInput.addEventListener("change", handleCsvImport);
+
+  // Feature 7: Bill Import Listeners
+  const billInput = document.getElementById("billFileInput");
+  document.getElementById("importBillButton").addEventListener("click", () => {
+    billInput.click();
+  });
+  billInput.addEventListener("change", handleBillImport);
+  document.getElementById("closeBillImportModal").addEventListener("click", closeBillImportModal);
+  document.getElementById("cancelBillImportBtn").addEventListener("click", closeBillImportModal);
+  document.getElementById("confirmBillImportBtn").addEventListener("click", confirmBillImport);
+  document.getElementById("exportBillCsvBtn").addEventListener("click", exportBillCsv);
 
   // Feature 6: Language Toggle Listener
   document.getElementById("langButton").addEventListener("click", () => {
@@ -955,5 +1183,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   applyTranslations();
   await loadProducts();
+  refreshTodayWidget();
+  // keyboard shortcut: "/" focuses search
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
+      e.preventDefault();
+      document.getElementById("searchInput")?.focus();
+    }
+  });
   setupRealtimeSync();
 });

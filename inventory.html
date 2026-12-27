@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Inventory Management System | Inventory</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="index.html">Smart Inventory Management System</a>
+    <nav class="main-nav">
+      <a href="index.html" class="nav-link" title="Dashboard">🏠 Dashboard</a>
+      <a href="inventory.html" class="nav-link active" title="Inventory">📦 Inventory</a>
+      <a href="reorder.html" class="nav-link" title="Wholesale Supplier Reorder Sheet">📋 Reorder Sheet</a>
+      <a href="sales.html" class="nav-link" title="Sales Report">📊 Sales</a>
+      <a href="javascript:void(0)" id="navKhataBtn" class="nav-link" title="Customer Credit & Udhar Ledger">📒 Khata</a>
+    </nav>
+    <div class="top-actions">
+      <button id="quickSaleButton" type="button" class="btn-pos" title="New Sale (Shortcut: F2)">🛒 New Sale <span class="shortcut-badge">F2</span></button>
+      <button id="langButton" type="button" class="lang-btn" title="Toggle language">ಕನ್ನಡ</button>
+      <button id="themeButton" type="button" class="icon-btn" title="Toggle theme">🌙</button>
+      <button id="logoutButton" type="button" class="icon-btn" title="Sign out">⏻</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Welcome -->
+    <section class="welcome">
+      <div>
+        <h1 data-i18n="dashboard_title">📦 Inventory</h1>
+        <p id="welcomeText" data-i18n="loading_shop">Loading your shop...</p>
+      </div>
+      <button id="refreshButton" type="button" data-i18n="refresh">Refresh</button>
+    </section>
+
+    <!-- Search Row -->
+    <div class="inv-search-row">
+      <input id="searchInput" name="inventory_product_search" type="search" placeholder="Search product name, category, brand or SKU…" autocomplete="off">
+      <button id="voiceSearchBtn" type="button" class="mic-btn" title="Voice search">🎤</button>
+    </div>
+
+    <!-- Expiry Alert Banner -->
+    <div id="expiryAlertBanner" class="alert-banner" style="display:none;" role="alert">
+      <div class="alert-content">
+        <span class="alert-icon">⚠️</span>
+        <div id="expiryAlertText"><strong>Attention:</strong> Some products are expired or expiring soon!</div>
+      </div>
+      <button id="viewExpiringButton" type="button" class="alert-btn" data-i18n="filter_expiring">Filter Expiring</button>
+    </div>
+
+    <p id="message" class="message" role="status"></p>
+
+    <!-- Filter Tabs -->
+    <div class="filter-tabs">
+      <button class="filter-tab active" data-filter="all">All</button>
+      <button class="filter-tab" data-filter="low_stock">⚠️ Low Stock</button>
+      <button class="filter-tab" data-filter="out_of_stock">❌ Out of Stock</button>
+      <button class="filter-tab" data-filter="expiring_soon">⏰ Expiring Soon</button>
+      <button class="filter-tab" data-filter="expired">💀 Expired</button>
+    </div>
+
+    <!-- Stats Row -->
+    <section class="stats">
+      <article class="stat-card clickable active" data-filter="all" title="Click to show all products">
+        <span data-i18n="stat_product_types">Product types</span>
+        <strong id="productCount">0</strong>
+        <small class="card-hint" data-i18n="hint_view_all">View all</small>
+      </article>
+      <article class="stat-card clickable" data-filter="in_stock" title="Click to view in-stock products">
+        <span data-i18n="stat_total_stock">Total stock units</span>
+        <strong id="stockCount">0</strong>
+        <small class="card-hint" data-i18n="hint_in_stock">View in stock</small>
+      </article>
+      <article class="stat-card clickable" data-filter="low_stock" title="Click to view low stock products">
+        <span data-i18n="stat_low_stock">Low stock</span>
+        <strong id="lowStockCount" style="color:#d97706;">0</strong>
+        <small class="card-hint" data-i18n="hint_low_stock">Filter low stock</small>
+      </article>
+      <article class="stat-card clickable" data-filter="out_of_stock" title="Click to view out of stock">
+        <span data-i18n="stat_out_stock">Out of stock</span>
+        <strong id="outStockCount" style="color:#dc2626;">0</strong>
+        <small class="card-hint" data-i18n="hint_out_stock">Filter out of stock</small>
+      </article>
+      <article class="stat-card clickable alert-stat" data-filter="expiring_soon" title="Click to view products expiring within 30 days">
+        <span data-i18n="stat_expiring_soon">Expiring soon</span>
+        <strong id="expiringSoonCount" style="color:#d97706;">0</strong>
+        <small class="card-hint" data-i18n="hint_expiring">Filter expiring</small>
+      </article>
+      <article class="stat-card clickable danger-stat" data-filter="expired" title="Click to view expired products">
+        <span data-i18n="stat_expired">Expired</span>
+        <strong id="expiredCount" style="color:#dc2626;">0</strong>
+        <small class="card-hint" data-i18n="hint_expired">Filter expired</small>
+      </article>
+    </section>
+
+    <!-- Add Product Collapsible Panel -->
+    <section class="panel" style="margin-bottom:20px;">
+      <div class="form-toggle-header">
+        <h2 id="formHeading" data-i18n="heading_add_product" style="margin:0;">Add a product</h2>
+        <button id="toggleFormBtn" type="button" class="form-toggle-btn">➕ Add New Product</button>
+      </div>
+
+      <div id="collapsibleForm" class="collapsible-form" style="display:none;">
+        <form id="productForm" class="form-grid" style="margin-top:20px;">
+          <input type="hidden" name="product_id" id="productId">
+
+          <label>
+            <span data-i18n="label_product_name">Product name *</span>
+            <input name="name" required maxlength="120" placeholder="e.g. Rice / ಅಕ್ಕಿ">
+          </label>
+
+          <label>
+            <span data-i18n="label_category">Category *</span>
+            <select name="category" required>
+              <option value="" data-i18n="opt_select_category">Select category</option>
+              <option value="Groceries">Groceries</option>
+              <option value="Beverages">Beverages</option>
+              <option value="Snacks">Snacks</option>
+              <option value="Household items">Household items</option>
+            </select>
+          </label>
+
+          <label>
+            <span data-i18n="label_brand">Brand</span>
+            <input name="brand" maxlength="100" placeholder="Optional">
+          </label>
+
+          <label>
+            <span data-i18n="label_unit">Unit *</span>
+            <select name="unit" required>
+              <option value="" data-i18n="opt_select_unit">Select unit</option>
+              <option value="kg">kg</option>
+              <option value="g">g</option>
+              <option value="litre">litre</option>
+              <option value="ml">ml</option>
+              <option value="packet">packet</option>
+              <option value="piece">piece</option>
+              <option value="box">box</option>
+              <option value="bottle">bottle</option>
+            </select>
+          </label>
+
+          <label>
+            <span data-i18n="label_quantity">Quantity *</span>
+            <input name="quantity" type="number" min="0" step="1" required>
+          </label>
+
+          <label>
+            <span data-i18n="label_threshold">Low-stock threshold *</span>
+            <input name="threshold" type="number" min="0" step="1" required>
+          </label>
+
+          <label>
+            <span data-i18n="label_purchase_price">Purchase price (₹) *</span>
+            <input name="purchase_price" type="number" min="0" step="0.01" required>
+          </label>
+
+          <label>
+            <span data-i18n="label_selling_price">Selling price (₹) *</span>
+            <input name="selling_price" type="number" min="0" step="0.01" required>
+          </label>
+
+          <label>
+            <span data-i18n="label_sku">Product code / SKU</span>
+            <input name="sku" maxlength="60" placeholder="Optional">
+          </label>
+
+          <label>
+            <span>Barcode (optional)</span>
+            <input name="barcode" id="barcodeInput" maxlength="80" placeholder="Optional barcode or SKU" style="margin-top:6px;">
+          </label>
+
+          <label>
+            <span data-i18n="label_expiry_date">Expiry date</span>
+            <input name="expiry_date" type="date">
+          </label>
+
+          <div class="form-actions" style="display:flex; gap:10px; align-items:flex-end; grid-column: 1 / -1;">
+            <button id="saveProductButton" type="submit" data-i18n="btn_save_product">Save product</button>
+            <button id="cancelEditButton" type="button" class="secondary-button" style="display:none; margin-top:0;" data-i18n="btn_cancel_edit">Cancel edit</button>
+          </div>
+        </form>
+        <p class="hint" data-i18n="hint_batch_support" style="margin-top:14px;">For this initial version, each product has one expiry date. Batch-level expiry tracking will be added separately.</p>
+      </div>
+    </section>
+
+    <!-- Products Table Panel -->
+    <section class="panel" id="productsSection">
+      <div class="section-heading" style="flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 id="tableHeading" style="margin-bottom:4px;" data-i18n="heading_products">All Products</h2>
+          <span id="activeFilterBadge" class="filter-indicator" style="display:none;">Viewing: <strong>All</strong></span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="categoryFilterSelect" title="Filter by category" style="width:auto; margin-top:0; padding:8px 10px;">
+            <option value="all">All Categories</option>
+            <option value="Groceries">Groceries</option>
+            <option value="Beverages">Beverages</option>
+            <option value="Snacks">Snacks</option>
+            <option value="Household items">Household items</option>
+          </select>
+          <button id="reorderSheetBtn" type="button" class="secondary-button" style="margin-top:0;" title="View items that need reordering">
+            <span>📋</span> <span>Supplier Reorder Sheet</span>
+          </button>
+          <button id="importCsvButton" type="button" class="btn-import" title="Add multiple items at once via CSV or Excel">
+            <span>📥</span> <span>Add Multiple Items / CSV</span>
+          </button>
+          <input type="file" id="csvFileInput" accept=".csv" style="display:none;">
+
+          <!-- PDF Purchase Bill Import -->
+          <button id="importPdfBillBtn" type="button" class="btn-import" style="background:#7c3aed;" title="Upload PDF purchase invoice or photo bill to auto-update database">
+            <span>🧾</span> <span>Import PDF Bill</span>
+          </button>
+          <button id="clearFilterButton" type="button" class="secondary-button" style="display:none; margin-top:0;" data-i18n="btn_show_all">Show all</button>
+          <button id="exportButton" type="button"><span>📤</span> <span data-i18n="btn_export_csv">Export CSV</span></button>
+
+          <!-- Items per page -->
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;margin:0;">
+            Per page:
+            <select id="itemsPerPageSelect" style="width:auto;margin-top:0;padding:8px 10px;">
+              <option value="25">25</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <!-- Pagination info + controls (top) -->
+      <div class="pagination-bar" id="paginationTop">
+        <span id="paginationInfo" class="pagination-info">Showing all products</span>
+        <div class="pagination-controls">
+          <button id="prevPageBtn" class="page-btn" disabled>← Previous</button>
+          <span id="pageIndicator" class="page-indicator">Page 1 of 1</span>
+          <button id="nextPageBtn" class="page-btn" disabled>Next →</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="th_product">Product</th>
+              <th data-i18n="th_category">Category</th>
+              <th>Brand</th>
+              <th data-i18n="th_stock">Stock</th>
+              <th data-i18n="th_threshold">Threshold</th>
+              <th data-i18n="th_selling_price">Sell price</th>
+              <th data-i18n="th_expiry_date">Expiry</th>
+              <th data-i18n="th_stock_status">Stock Status</th>
+              <th data-i18n="th_expiry_alert">Expiry Alert</th>
+              <th data-i18n="th_actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="productsTable">
+            <tr><td colspan="10">Loading products…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination controls (bottom) -->
+      <div class="pagination-bar" id="paginationBottom" style="margin-top:16px;">
+        <span id="paginationInfoBottom" class="pagination-info"></span>
+        <div class="pagination-controls">
+          <button id="prevPageBtnBottom" class="page-btn" disabled>← Previous</button>
+          <span id="pageIndicatorBottom" class="page-indicator">Page 1 of 1</span>
+          <button id="nextPageBtnBottom" class="page-btn" disabled>Next →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- POS Modal -->
+    <div id="saleModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="saleModalTitle">
+      <div class="modal-card pos-card">
+        <div class="modal-header">
+          <h2 id="saleModalTitle">&#x1F6D2; New Sale</h2>
+          <button id="closeSaleModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+        </div>
+        <div class="pos-search-row">
+          <input id="posSearchInput" type="search" placeholder="Search product by name, brand or SKU…" autocomplete="off">
+          <button id="posVoiceBtn" type="button" class="mic-btn" title="Voice search">🎤</button>
+          <ul id="posSearchResults" class="pos-dropdown" style="display:none;"></ul>
+        </div>
+        <div class="pos-cart-wrap">
+          <table class="pos-cart-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Price</th>
+                <th>Qty</th>
+                <th>Line Total</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="posCartBody">
+              <tr id="posEmptyRow"><td colspan="5" style="text-align:center;color:var(--muted);padding:20px;">Add products using the search box above.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pos-footer">
+          <div class="pos-totals">
+            <div class="pos-total-row">
+              <span>Subtotal</span>
+              <strong id="posSubtotal">&#8377;0.00</strong>
+            </div>
+            <div class="pos-total-row">
+              <label for="posDiscount">Discount (&#8377;)</label>
+              <input id="posDiscount" type="number" min="0" step="0.01" value="0" style="width:90px;text-align:right;">
+            </div>
+            <div class="pos-total-row grand">
+              <span>Grand Total</span>
+              <strong id="posGrandTotal">&#8377;0.00</strong>
+            </div>
+          </div>
+          <div class="pos-payment-row" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label>Payment Method
+              <select id="posPaymentMethod">
+                <option value="cash">Cash</option>
+                <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
+                <option value="card">Card</option>
+                <option value="credit">📒 Udhar / Credit (Khata)</option>
+              </select>
+            </label>
+            <label id="posCustomerContactLabel">Customer Mobile / Name
+              <input id="posCustomerContact" type="text" placeholder="e.g. Ramesh - 9876543210" style="margin-top:6px;">
+            </label>
+          </div>
+          <p id="posMessage" class="pos-msg" style="display:none;"></p>
+          <div class="modal-actions" style="display:flex; justify-content:space-between; align-items:center;">
+            <small style="color:var(--muted); font-size:12px;">⚡ Shortcuts: <kbd>Ctrl+Enter</kbd> to Pay | <kbd>Esc</kbd> to Cancel</small>
+            <div style="display:flex; gap:8px;">
+              <button id="confirmSaleBtn" type="button" class="btn-confirm-sale">Confirm &amp; Pay</button>
+              <button id="cancelSaleBtn" type="button" class="secondary-button" style="margin-top:0;">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bill Receipt Modal -->
+    <div id="billModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+      <div class="modal-card bill-card">
+        <div class="modal-header">
+          <h2>&#x1F9FE; Bill Receipt</h2>
+          <button id="closeBillModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+        </div>
+        <div id="billContent" class="bill-content"></div>
+        <div class="modal-actions">
+          <button id="printBillBtn" type="button">Print Receipt</button>
+          <button id="closeBillBtn" type="button" class="secondary-button" style="margin-top:0;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Supplier Reorder Sheet Modal (Feature 3) -->
+    <div id="reorderModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+      <div class="modal-card" style="max-width:750px;">
+        <div class="modal-header">
+          <h2>📋 Wholesale Supplier Reorder Sheet</h2>
+          <button id="closeReorderModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+        </div>
+        <div style="padding:16px;">
+          <p style="margin:0 0 10px 0; font-size:13px; color:var(--muted);">
+            Items that have reached or dropped below their low-stock threshold. Review recommended quantities before ordering.
+          </p>
+          <div class="subpanel-card" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div>
+              <span style="font-size:12px; color:var(--muted); font-weight:600;">Items to Reorder:</span>
+              <strong id="reorderItemCount" class="accent-red" style="font-size:16px; margin-left:6px;">0</strong>
+            </div>
+            <div>
+              <span style="font-size:12px; color:var(--muted); font-weight:600;">Estimated Purchase Budget:</span>
+              <strong id="reorderTotalBudget" class="accent-blue" style="font-size:16px; margin-left:6px;">₹0.00</strong>
+            </div>
+          </div>
+          <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+            <table class="modal-table" id="reorderTable">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Current Stock</th>
+                  <th>Order History</th>
+                  <th>Suggested Order</th>
+                  <th>Est. Cost</th>
+                </tr>
+              </thead>
+              <tbody id="reorderTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-actions" style="padding:12px 16px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+          <a href="reorder.html" class="secondary-button" style="text-decoration:none; margin:0; display:inline-flex; align-items:center; padding:10px 14px; border-radius:8px;">📋 Open Dedicated Reorder Hub ↗</a>
+          <button id="downloadReorderCsvBtn" type="button" class="secondary-button" style="margin:0;">📥 Download CSV</button>
+          <button id="dismissReorderBtn" type="button" class="secondary-button" style="margin:0;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Near-Expiry Clearance Discount Modal (Feature 4) -->
+    <div id="clearanceModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+      <div class="modal-card" style="max-width:540px;">
+        <div class="modal-header">
+          <h2>🏷️ Apply Clearance Discount</h2>
+          <button id="closeClearanceModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+        </div>
+        <div style="padding:16px;">
+          <div style="background:#fef3c7; border:1px solid #fde68a; color:#92400e; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13px; line-height:1.4;">
+            <strong>Sell before expiry to prevent 100% loss!</strong><br>
+            Discounted items ring up at clearance price automatically at checkout.
+          </div>
+          <div id="clearanceProductDetails" style="font-size:14px; line-height:1.6; margin-bottom:14px;"></div>
+          
+          <label style="font-size:13px; font-weight:600;">
+            Select Clearance Discount:
+            <div style="display:flex; gap:8px; margin-top:6px;">
+              <button type="button" class="clearance-pct-btn secondary-button active" data-pct="15" style="flex:1; margin:0; padding:8px;">15% OFF</button>
+              <button type="button" class="clearance-pct-btn secondary-button" data-pct="25" style="flex:1; margin:0; padding:8px;">25% OFF</button>
+              <button type="button" class="clearance-pct-btn secondary-button" data-pct="35" style="flex:1; margin:0; padding:8px;">35% OFF</button>
+              <button type="button" class="clearance-pct-btn secondary-button" data-pct="50" style="flex:1; margin:0; padding:8px;">50% OFF</button>
+            </div>
+          </label>
+
+          <div style="margin-top:14px; padding:12px; background:#f8fafc; border:1px solid var(--border); border-radius:8px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span>Original Selling Price:</span>
+              <strong id="clearanceOrigPrice">₹0.00</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px; color:#16a34a;">
+              <span>Discounted Clearance Price:</span>
+              <strong id="clearanceNewPrice" style="font-size:17px;">₹0.00</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted);">
+              <span>Purchase Cost (Margin Check):</span>
+              <span id="clearanceCostPrice">₹0.00</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions" style="padding:12px 16px; display:flex; gap:8px; justify-content:flex-end;">
+          <button id="applyClearanceConfirmBtn" type="button" class="btn-pos">Apply Clearance Price</button>
+          <button id="resetClearanceBtn" type="button" class="secondary-button" style="margin:0;">Reset to Regular Price</button>
+          <button id="dismissClearanceBtn" type="button" class="secondary-button" style="margin:0;">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Customer Khata / Credit Ledger Modal (Feature 2) -->
+    <div id="khataModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+      <div class="modal-card" style="max-width:720px;">
+        <div class="modal-header">
+          <h2>📒 Customer Khata &amp; Udhar Ledger</h2>
+          <button id="closeKhataModal" type="button" class="close-btn" aria-label="Close">&times;</button>
+        </div>
+        <div style="padding:16px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+            <div class="khata-due-box">
+              <span class="accent-red" style="font-size:12px; font-weight:700;">Total Pending Udhar:</span>
+              <strong id="khataTotalDue" class="accent-red" style="font-size:20px; display:block; margin-top:4px;">₹0.00</strong>
+            </div>
+            <div class="khata-count-box">
+              <span style="font-size:12px; color:var(--muted); font-weight:700;">Active Khata Customers:</span>
+              <strong id="khataCustomerCount" style="font-size:20px; display:block; margin-top:4px;">0</strong>
+            </div>
+          </div>
+
+          <input type="search" id="khataSearchInput" placeholder="Search customer name or mobile number…" style="margin-bottom:10px;">
+
+          <div style="max-height:280px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+            <table class="modal-table" id="khataTable">
+              <thead>
+                <tr>
+                  <th>Customer Name</th>
+                  <th>Phone Number</th>
+                  <th>Pending Balance</th>
+                  <th>Last Credit Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="khataTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-actions" style="padding:12px 16px; display:flex; justify-content:flex-end;">
+          <button id="dismissKhataBtn" type="button" class="secondary-button" style="margin:0;">Close</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- PDF.js & Tesseract for Invoice OCR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/notifications.js"></script>
+  <script src="js/bulk-import.js"></script>
+  <script src="js/bill-import.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="js/pos.js"></script>
+</body>
+</html>
